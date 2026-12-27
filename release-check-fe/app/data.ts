@@ -1,40 +1,66 @@
-export type ChecklistItem = { id: string; text: string; done: boolean };
-export type Release = {
+export interface ReleaseChecks {
+  all_prs_merged: boolean;
+  changelog_updated: boolean;
+  tests_pass: boolean;
+  release_github: boolean;
+  demo_deployed: boolean;
+  demo_tested: boolean;
+  in_prod: boolean;
+}
+
+export type ReleaseState = "active" | "inactive";
+export type ReleaseStatus = "done" | "ongoing" | "planned";
+
+export interface Release {
   id: string;
   name: string;
   date: string;
-  checklist: ChecklistItem[];
+  state: ReleaseState;
+  status: ReleaseStatus;
+  checks: ReleaseChecks;
   remarks: string;
-};
+}
 
-export const defaultTasks = [
-  "All relevant GitHub pull requests have been merged",
-  "CHANGELOG.md files have been updated",
-  "All tests are passing",
-  "Releases in Github created",
-  "Deployed in demo",
-  "Tested thoroughly in demo",
-  "Deployed in production",
+export const checkFields: { key: keyof ReleaseChecks; text: string }[] = [
+  { key: "all_prs_merged", text: "All relevant GitHub pull requests have been merged" },
+  { key: "changelog_updated", text: "CHANGELOG.md files have been updated" },
+  { key: "tests_pass", text: "All tests are passing" },
+  { key: "release_github", text: "Releases in Github created" },
+  { key: "demo_deployed", text: "Deployed in demo" },
+  { key: "demo_tested", text: "Tested thoroughly in demo" },
+  { key: "in_prod", text: "Deployed in production" },
 ];
 
-const checklist = (completed: number): ChecklistItem[] =>
-  defaultTasks.map((text, index) => ({ id: `task-${index + 1}`, text, done: index < completed }));
+export function emptyChecks(): ReleaseChecks {
+  return {
+    all_prs_merged: false,
+    changelog_updated: false,
+    tests_pass: false,
+    release_github: false,
+    demo_deployed: false,
+    demo_tested: false,
+    in_prod: false,
+  };
+}
 
-export const initialReleases: Release[] = [
-  { id: "1.0.1", name: "Version 1.0.1", date: "2022-09-20", checklist: checklist(7), remarks: "" },
-  { id: "1.0.2", name: "Version 1.0.2", date: "2022-09-28", checklist: checklist(7), remarks: "" },
-  { id: "1.1.0", name: "Version 1.1.0", date: "2022-10-10", checklist: checklist(3), remarks: "" },
-  { id: "2-beta", name: "Version 2 (beta)", date: "2022-11-01", checklist: checklist(0), remarks: "" },
-];
-
-export function releaseStatus(release: Release) {
-  const done = release.checklist.filter((item) => item.done).length;
-  if (!done) return "Planned";
-  if (done === release.checklist.length) return "Done";
-  return "Ongoing";
+export function parseChecks(value: unknown): ReleaseChecks {
+  let parsed = value;
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed) as unknown;
+    } catch {
+      parsed = {};
+    }
+  }
+  const source = typeof parsed === "object" && parsed !== null ? parsed as Record<string, unknown> : {};
+  return Object.fromEntries(checkFields.map(({ key }) => [key, source[key] === true])) as unknown as ReleaseChecks;
 }
 
 export function formatDate(date: string) {
   if (!date) return "";
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));
+}
+
+export function dateInputValue(date: string) {
+  return date ? date.slice(0, 10) : "";
 }
