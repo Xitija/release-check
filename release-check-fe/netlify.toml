@@ -1,0 +1,7 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+# Runs the built app on Netlify; without it only static files are served.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
