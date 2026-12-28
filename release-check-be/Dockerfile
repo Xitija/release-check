@@ -20,5 +20,6 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/migrations ./migrations
 EXPOSE 4000
 CMD ["node", "dist/main.js"]
