@@ -1,0 +1,42 @@
+services:
+  api:
+    build:
+      context: .
+      target: development
+    init: true
+    ports:
+      - "${PORT:-4000}:${PORT:-4000}"
+    environment:
+      NODE_ENV: development
+      PORT: ${PORT:-4000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-releasecheck}:${POSTGRES_PASSWORD:-releasecheck_dev}@db:5432/${POSTGRES_DB:-releasecheck}
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    command: npm run start:dev
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-releasecheck}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-releasecheck_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-releasecheck}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  node_modules:
+  postgres_data:
