@@ -44,14 +44,19 @@ function ReleaseEditorForm({ initial }: { initial: Release | null }) {
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError("Release name is required.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
       if (initial) {
-        await update({ ...initial, name: name.trim(), date, remarks, checks });
+        await update({ ...initial, name: trimmedName, date, remarks, checks });
         router.refresh();
       } else {
-        const id = await create({ id: crypto.randomUUID(), name: name.trim(), date, additionalInfo: remarks, checks });
+        const id = await create({ id: crypto.randomUUID(), name: trimmedName, date, additionalInfo: remarks, checks });
         router.push(`/releases/${id}`);
         router.refresh();
       }
@@ -72,7 +77,7 @@ function ReleaseEditorForm({ initial }: { initial: Release | null }) {
     finally { setSaving(false); }
   }
 
-  return <><Header /><main className="panel editor-panel"><div className="panel-toolbar"><div className="breadcrumbs"><Link href="/" className="toolbar-current">All releases</Link><span className="crumb-chevron">›</span><span className="breadcrumb-current">{initial ? initial.name : "New release"}</span></div>{initial && <button className="button" type="button" disabled={saving} onClick={() => void toggleState()}>{currentState === "active" ? "Delete" : "Activate"} <Icon name="trash" /></button>}</div><form className="release-form" onSubmit={(event) => void save(event)}><div className="form-top"><label className="field">Release<input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Version 1.2.0" /></label><label className="field">Due date<input type="date" required value={date} onChange={(event) => setDate(event.target.value)} /></label></div><div className="detail-meta"><span>Status: <strong>{statusFromChecks(checks)}</strong></span></div><section className="checklist" aria-label="Release checklist"><div className="checklist-heading"><h2>Checklist</h2><span>{Object.values(checks).filter(Boolean).length} of {checkFields.length} complete</span></div>{checkFields.map(({ key, text }) => <div className="task-row" key={key}><label><input type="checkbox" checked={checks[key]} onChange={(event) => setChecks({ ...checks, [key]: event.target.checked })} /><span>{text}</span></label></div>)}</section><label className="field remarks-field">Additional information<textarea value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="Add optional information for this release" rows={5} /></label>{error && <p className="notice error-notice" role="alert">{error}</p>}<div className="form-actions"><Link className="cancel-link" href="/">Cancel</Link><button className="button" type="submit" disabled={saving}>{saving ? "Saving…" : "Save"} {!saving && <Icon name="check" />}</button></div></form></main><footer className="footnote">Release data is saved to the API.</footer></>;
+  return <><Header /><main className="panel editor-panel"><div className="panel-toolbar"><div className="breadcrumbs"><Link href="/" className="toolbar-current">All releases</Link><span className="crumb-chevron">›</span><span className="breadcrumb-current">{initial ? initial.name : "New release"}</span></div>{initial && <button className="button" type="button" disabled={saving} onClick={() => void toggleState()}>{currentState === "active" ? "Delete" : "Activate"} <Icon name="trash" /></button>}</div><form className="release-form" onSubmit={(event) => void save(event)}><div className="form-top"><label className="field">Release<input required disabled={saving} value={name} onChange={(event) => setName(event.target.value)} placeholder="Version 1.2.0" /></label><label className="field">Due date<input type="date" required disabled={saving} value={date} onChange={(event) => setDate(event.target.value)} /></label></div><div className="detail-meta"><span>Status: <strong>{statusFromChecks(checks)}</strong></span></div><section className="checklist" aria-label="Release checklist"><div className="checklist-heading"><h2>Checklist</h2><span>{Object.values(checks).filter(Boolean).length} of {checkFields.length} complete</span></div>{checkFields.map(({ key, text }) => <div className="task-row" key={key}><label><input type="checkbox" disabled={saving} checked={checks[key]} onChange={(event) => setChecks({ ...checks, [key]: event.target.checked })} /><span>{text}</span></label></div>)}</section><label className="field remarks-field">Additional information<textarea disabled={saving} value={remarks} onChange={(event) => setRemarks(event.target.value)} placeholder="Add optional information for this release" rows={5} /></label>{error && <p className="notice error-notice" role="alert">{error}</p>}<div className="form-actions"><Link className="cancel-link" href="/">Cancel</Link><button className="button" type="submit" disabled={saving}>{saving ? "Saving…" : "Save"} {!saving && <Icon name="check" />}</button></div></form></main><footer className="footnote">Release data is saved to the API.</footer></>;
 }
 
 export function ReleaseEditor({ releaseId }: { releaseId?: string }) {

@@ -1,7 +1,15 @@
 import { parseChecks, statusFromChecks, type Release, type ReleaseChecks, type ReleaseState, type ReleaseStatus } from "./data.ts";
 
 type GraphQLResult<T> = { data?: T; errors?: { message: string }[] };
-type ReleaseSummary = { id: string; date: string; release_name: string; state: ReleaseState; status: ReleaseStatus; checks: unknown };
+type ReleaseSummary = {
+  id: string;
+  date: string;
+  release_name: string;
+  state: ReleaseState;
+  status: ReleaseStatus;
+  // Hasura JSONB can arrive as an object or an encoded string; parseChecks validates it at the API boundary.
+  checks: unknown;
+};
 type ReleaseRecord = ReleaseSummary & { additional_info?: string | null };
 
 export const releaseQueries = {
