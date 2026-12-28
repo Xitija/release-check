@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { checkFields, dateInputValue, emptyChecks, formatDate, statusFromChecks, type Release, type ReleaseChecks } from "./data";
 import { useReleases } from "./store";
@@ -17,7 +17,10 @@ function Icon({ name }: { name: "eye" | "trash" | "plus" | "check" }) {
 }
 
 export function Header() {
-  return <header className="brand"><Link href="/" className="brand-title">ReleaseCheck</Link><p>Your all-in-one release checklist tool</p></header>;
+  const pathname = usePathname();
+  const onAdminPage = pathname === "/admin";
+  const isLocalEnvironment = process.env.NEXT_PUBLIC_APP_ENV === "local";
+  return <header className="brand"><Link href="/" className="brand-title">ReleaseCheck</Link><p>Your all-in-one release checklist tool</p>{isLocalEnvironment && <Link href={onAdminPage ? "/" : "/admin"} className="admin-link">{onAdminPage ? "Home" : "Server settings"}</Link>}</header>;
 }
 
 export function ReleaseList() {
