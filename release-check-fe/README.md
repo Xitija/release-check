@@ -35,13 +35,14 @@ The app runs at <http://localhost:3000>. `.env.local` is ignored by Git. Never p
 
 - `ReleaseState` is the database enum `active | inactive`.
 - `ReleaseStatus` is the database enum `done | ongoing | planned`. Status is derived from the seven checklist booleans: no completed checks means `planned`, some completed checks means `ongoing`, and all completed checks means `done`.
+- The release `date` field is presented as “Due date” in the list and editor. It is mandatory for creation and editable later; the date-only input is sent to GraphQL as midnight UTC.
 - The UI maps `release_name` to the release name and `additional_info` to remarks. `date`, `id`, `state`, and `status` map directly.
 - The JSONB `checks` value is represented by a typed interface with these keys: `all_prs_merged`, `changelog_updated`, `tests_pass`, `release_github`, `demo_deployed`, `demo_tested`, and `in_prod`. The editor displays fixed checklist labels mapped to these keys. Users can toggle checks, but cannot add or remove checklist entries.
 - `checks` is sent as a JSON object variable. The reader also accepts a JSON-encoded string response and defaults missing or invalid keys to unchecked.
 
 ### Create, update, and deactivate behavior
 
-- Creating a release generates a UUID in the browser. The insert sends the name, remarks, unchecked checks, `state: active`, and `status: planned`; the API supplies the date.
+- Creating a release requires a name and due date, generates a UUID in the browser, and accepts optional additional information. The insert sends those values, unchecked checks, `state: active`, and the derived initial `status: planned`.
 - The list query fetches checks so the displayed status is derived from those values. The detail view derives status live as checkboxes change.
 - Editing an existing release updates `release_name`, `additional_info`, `checks`, `date`, and the derived `status` by primary key. The user cannot choose status directly.
 - Delete is a soft delete: it updates `state` to `inactive`. Inactive releases disappear from the active list. The detail editor can reactivate a directly opened inactive release.
@@ -58,5 +59,8 @@ The app runs at <http://localhost:3000>. `.env.local` is ignored by Git. Never p
 
 ```sh
 npm run lint
+npm test
 npm run build
 ```
+
+The tests use Node's built-in test runner and TypeScript type stripping, so use Node 22.6 or newer when running `npm test`. No test packages are added. They cover status derivation, active list filtering, detail request deduplication, create/update/state mutation variables, and responsive table CSS.
