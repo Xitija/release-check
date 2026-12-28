@@ -43,6 +43,13 @@ export function emptyChecks(): ReleaseChecks {
   };
 }
 
+export function statusFromChecks(checks: ReleaseChecks): ReleaseStatus {
+  const completed = Object.values(checks).filter(Boolean).length;
+  if (completed === 0) return "planned";
+  if (completed === Object.keys(checks).length) return "done";
+  return "ongoing";
+}
+
 export function parseChecks(value: unknown): ReleaseChecks {
   let parsed = value;
   if (typeof parsed === "string") {

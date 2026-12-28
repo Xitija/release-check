@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { emptyChecks, parseChecks, type Release, type ReleaseChecks, type ReleaseState, type ReleaseStatus } from "./data";
+import { parseChecks, statusFromChecks, type Release, type ReleaseChecks, type ReleaseState, type ReleaseStatus } from "./data";
 
 type GraphQLResult<T> = { data?: T; errors?: { message: string }[] };
-type ReleaseSummary = { id: string; date: string; release_name: string; state: ReleaseState; status: ReleaseStatus };
+type ReleaseSummary = { id: string; date: string; release_name: string; state: ReleaseState; status: ReleaseStatus; checks: unknown };
 type ReleaseRecord = ReleaseSummary & { additional_info: string | null; checks: unknown };
 type Store = {
   releases: Release[];
@@ -34,17 +34,18 @@ async function graphql<T>(query: string, variables?: Record<string, unknown>): P
 }
 
 function fromSummary(record: ReleaseSummary): Release {
-  return { id: record.id, name: record.release_name, date: record.date, state: record.state, status: record.status, checks: emptyChecks(), remarks: "" };
+  const checks = parseChecks(record.checks);
+  return { id: record.id, name: record.release_name, date: record.date, state: record.state, status: statusFromChecks(checks), checks, remarks: "" };
 }
 
 function fromRecord(record: ReleaseRecord): Release {
   return { ...fromSummary(record), checks: parseChecks(record.checks), remarks: record.additional_info ?? "" };
 }
 
-const listQuery = `query ReleaseList { releases(where: { state: { _eq: active } }) { date id release_name state status } }`;
+const listQuery = `query ReleaseList { releases(where: { state: { _eq: active } }) { checks date id release_name state status } }`;
 const detailQuery = `query ReleaseById($id: uuid!) { releases_by_pk(id: $id) { additional_info checks created_at date id release_name state status updated_at } }`;
 const insertMutation = `mutation InsertRelease($id: uuid!, $additional_info: String, $checks: jsonb!, $state: states_enum!, $release_name: String!, $status: statuses_enum!) { insert_releases_one(object: { additional_info: $additional_info, checks: $checks, id: $id, release_name: $release_name, state: $state, status: $status }) { id release_name status } }`;
-const updateMutation = `mutation UpdateRelease($id: uuid!, $additional_info: String, $checks: jsonb!, $release_name: String!, $date: timestamptz!) { update_releases_by_pk(pk_columns: { id: $id }, _set: { additional_info: $additional_info, checks: $checks, date: $date, release_name: $release_name }) { id } }`;
+const updateMutation = `mutation UpdateRelease($id: uuid!, $additional_info: String, $checks: jsonb!, $release_name: String!, $date: timestamptz!, $status: statuses_enum!) { update_releases_by_pk(pk_columns: { id: $id }, _set: { additional_info: $additional_info, checks: $checks, date: $date, release_name: $release_name, status: $status }) { id } }`;
 const stateMutation = `mutation UpdateReleaseState($id: uuid!, $state: states_enum!) { update_releases_by_pk(pk_columns: { id: $id }, _set: { state: $state }) { id updated_at } }`;
 const releaseRequests = new Map<string, Promise<Release>>();
 
@@ -104,6 +105,7 @@ export function ReleaseProvider({ children }: { children: React.ReactNode }) {
       checks: release.checks,
       release_name: release.name,
       date: new Date(`${release.date}T00:00:00.000Z`).toISOString(),
+      status: statusFromChecks(release.checks),
     });
     await refresh();
   }, [refresh]);

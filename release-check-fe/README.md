@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ReleaseCheck
 
-## Getting Started
+ReleaseCheck is a responsive release checklist UI backed by a Hasura GraphQL API. It uses the Next.js App Router and native `fetch`; no additional client or GraphQL packages are required.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. Copy `.env.example` to `.env.local`.
+2. Set the server-only GraphQL endpoint and Hasura secret:
+
+   ```env
+   RELEASE_GRAPHQL_URL=https://your-graphql-host/v1/graphql
+   RELEASE_GRAPHQL_SECRET=your-hasura-admin-secret
+   ```
+
+3. Install the dependencies already declared by the project and start Next.js:
+
+   ```sh
+   npm install
+   npm run dev
+   ```
+
+The app runs at <http://localhost:3000>. `.env.local` is ignored by Git. Never put the Hasura secret in a `NEXT_PUBLIC_` variable; the browser calls the same-origin `/api/graphql` route, which adds `x-hasura-admin-secret` on the server.
+
+## Design decisions
+
+### API access and data flow
+
+- The release data source is the configured Hasura GraphQL API. There is no local mock data, session storage, or client-side persistence.
+- Browser components use native `fetch` to POST GraphQL operations to `/api/graphql`. The Next.js route handler forwards the request to `RELEASE_GRAPHQL_URL` with the secret header and does not expose the secret to the browser.
+- The proxy returns upstream GraphQL responses and reports missing configuration, invalid request JSON, and upstream connection failures as errors for the UI to display.
+- The list is queried with `state = active`, so inactive releases are not fetched for the list. A release detail can still be loaded by UUID directly.
+- Detail loading is a client-side fetch after the route shell loads. Concurrent requests for the same UUID share one in-flight promise, preventing duplicate detail fetches during React Strict Mode effect replay. Completed requests are not cached, so later visits fetch fresh data.
+
+### Data contract
+
+- `ReleaseState` is the database enum `active | inactive`.
+- `ReleaseStatus` is the database enum `done | ongoing | planned`. Status is derived from the seven checklist booleans: no completed checks means `planned`, some completed checks means `ongoing`, and all completed checks means `done`.
+- The UI maps `release_name` to the release name and `additional_info` to remarks. `date`, `id`, `state`, and `status` map directly.
+- The JSONB `checks` value is represented by a typed interface with these keys: `all_prs_merged`, `changelog_updated`, `tests_pass`, `release_github`, `demo_deployed`, `demo_tested`, and `in_prod`. The editor displays fixed checklist labels mapped to these keys. Users can toggle checks, but cannot add or remove checklist entries.
+- `checks` is sent as a JSON object variable. The reader also accepts a JSON-encoded string response and defaults missing or invalid keys to unchecked.
+
+### Create, update, and deactivate behavior
+
+- Creating a release generates a UUID in the browser. The insert sends the name, remarks, unchecked checks, `state: active`, and `status: planned`; the API supplies the date.
+- The list query fetches checks so the displayed status is derived from those values. The detail view derives status live as checkboxes change.
+- Editing an existing release updates `release_name`, `additional_info`, `checks`, `date`, and the derived `status` by primary key. The user cannot choose status directly.
+- Delete is a soft delete: it updates `state` to `inactive`. Inactive releases disappear from the active list. The detail editor can reactivate a directly opened inactive release.
+
+### Routes and presentation
+
+- `/` displays the active release list with links to detail pages and a create action.
+- `/releases/new` displays the create form.
+- `/releases/[id]` loads a release by UUID and displays its editable fields and checklist.
+- The layout follows the supplied ReleaseCheck reference, with a responsive list table and form. Dates display in English using UTC; the edit form uses the API date’s `YYYY-MM-DD` portion.
+- Loading and API errors are shown in the relevant view, with a retry action for the list.
+
+## Checks
+
+```sh
+npm run lint
+npm run build
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
