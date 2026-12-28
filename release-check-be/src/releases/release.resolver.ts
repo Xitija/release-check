@@ -191,7 +191,11 @@ export class ReleaseResolver {
     @Args("object", { type: () => ReleaseInsertInput })
     object: ReleaseInsertInput,
   ): Promise<Release> {
-    rejectExplicitNulls(object, ["checks", "state", "status"], "object");
+    rejectExplicitNulls(
+      object,
+      ["checks", "date", "state", "status"],
+      "object",
+    );
 
     const releaseName = normalizedReleaseName(
       object.release_name,
@@ -208,14 +212,12 @@ export class ReleaseResolver {
       );
     }
 
-    const columns = ["id", "release_name", "date", "checks", "status"];
-    const values: unknown[] = [
-      object.id,
-      releaseName,
-      object.date,
-      checks,
-      expectedStatus,
-    ];
+    const columns = ["id", "release_name", "checks", "status"];
+    const values: unknown[] = [object.id, releaseName, checks, expectedStatus];
+    if (object.date !== undefined) {
+      columns.push("date");
+      values.push(object.date);
+    }
     if (object.additional_info !== undefined) {
       columns.push("additional_info");
       values.push(object.additional_info);

@@ -74,8 +74,8 @@ export class ReleaseInsertInput {
   @Field(() => JsonbScalar, { nullable: true })
   checks?: ReleaseChecks | null;
 
-  @Field(() => TimestampScalar)
-  date!: string;
+  @Field(() => TimestampScalar, { nullable: true })
+  date?: string | null;
 
   @Field(() => ReleaseState, { nullable: true })
   state?: ReleaseState | null;

@@ -25,6 +25,18 @@ It returns `"ok"`. Source files are bind mounted, so Nest watch mode reloads the
 
 To stop the services, press `Ctrl+C` and run `docker compose down`. PostgreSQL data is stored in the `postgres_data` volume and remains after the containers stop. To remove the database data too, run `docker compose down -v`. If dependencies in `package.json` change, run `docker compose exec api npm install` while the service is up.
 
+## Verify
+
+Run the backend typecheck, build, and tests from this directory:
+
+```sh
+npm run typecheck
+npm run build
+npm test
+```
+
+`npm test` builds the backend and runs the Node.js built-in test runner. It uses in-memory database stubs and does not require a running PostgreSQL service or additional test packages.
+
 ## Run with Node.js
 
 Requires Node.js 22.18 or newer.
@@ -45,6 +57,7 @@ These decisions define the ReleaseCheck API implementation.
 - **GraphQL compatibility:** Keep the Hasura-shaped field names used by `release-check-fe`: `releases`, `releases_by_pk`, `insert_releases_one`, and `update_releases_by_pk`. Support the `uuid`, `jsonb`, and `timestamptz` scalars and the `states_enum` (`active`, `inactive`) and `statuses_enum` (`planned`, `ongoing`, `done`) enums. The list query supports the optional `where.state._eq` filter.
 - **Persistence:** Use PostgreSQL as the source of truth, accessed through the `pg` connection pool and `DATABASE_URL`. Store checklist values as JSONB. Store state and status as text with foreign keys to the seeded `states` and `statuses` lookup tables. The versioned SQL migration also installs the `updated_at` trigger. Startup applies unapplied migrations transactionally and records them in `schema_migrations`. No ORM or frontend GraphQL client package is needed.
 - **Release behavior:** Keep `active` and `inactive` records in the database; deactivation is a soft delete. The API validates the seven checklist booleans and enforces the status derived from them; updates that change checks derive status when omitted and reject a mismatched status. Non-null database fields reject explicit `null`, and release names must contain non-whitespace text. Updates refresh `updated_at`; a lookup or update for an unknown ID returns `null`.
+- **Insert defaults:** `id`, `release_name`, and `status` are required in the GraphQL insert input. `date` may be omitted and then uses the database `NOW()` default; the frontend sends a date because its form requires one. Omitted `checks` become seven unchecked values and require `status: planned`.
 - **Frontend boundary:** Leave the frontend unchanged while building the backend. The API exposes the existing GraphQL contract so the frontend can be connected later through configuration; GraphQL requests continue to use native `fetch` on the frontend.
 
 ## GraphQL examples
@@ -67,7 +80,12 @@ query ActiveReleases {
 Insert a release (send `checks` as a JSON object variable):
 
 ```graphql
-mutation InsertRelease($id: uuid!, $name: String!, $date: timestamptz!, $checks: jsonb!) {
+mutation InsertRelease(
+  $id: uuid!
+  $name: String!
+  $date: timestamptz!
+  $checks: jsonb!
+) {
   insert_releases_one(
     object: {
       id: $id
