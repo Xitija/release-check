@@ -17,7 +17,11 @@ export async function POST(request: Request) {
   try {
     const upstream = await fetch(endpoint, {
       method: "POST",
-      headers: { "content-type": "application/json", "x-hasura-admin-secret": secret },
+      headers: {
+        "content-type": "application/json",
+        "x-hasura-admin-secret": secret,
+        "x-hasura-role": "user-dev",
+      },
       body: JSON.stringify(payload),
       cache: "no-store",
     });
